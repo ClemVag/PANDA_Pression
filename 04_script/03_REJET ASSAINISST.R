@@ -317,7 +317,6 @@ for(type in ouvrages)
 }
 ### 3.4.7. NETTOYAGE DES VARIABLES INTERMEDIAIRES ----
 rm(list = c(
-  "data_AS",
   "data_AS_0",
   "data_AS_1",
   "data_AS_2",
@@ -406,6 +405,7 @@ params_flux <- read_excel("02_data/BASE/Table_Param_Unites.xlsx") %>%
   
   ## 4.2. PREPARATION DES DONNEES ----
   # ──────────────────────────────────────────── ─
+  #LOOP ----
   for (Annee in fenetre_temps)
   {
   ### 4.2.1. Pluviométries journalières ----
@@ -752,7 +752,7 @@ params_flux <- read_excel("02_data/BASE/Table_Param_Unites.xlsx") %>%
   
   #### 4.3.4.2. Table unique des cas ----
   
-  cles_jour <- c("Code_SANDRE", "PP_No_interne_Sitou", "Code_sandre_parametre", "Date_debut_prel")
+  cles_jour <- c("Code_SANDRE", "PP_No_interne_Sitou", "Code_sandre_parametre","Code_unite", "Date_debut_prel")
   
   jours_deja_traites <- bind_rows(
     flux_STEP           %>% filter(Pt_SANDRE == "A4") %>% select(all_of(cles_jour)),
@@ -1057,13 +1057,13 @@ params_flux <- read_excel("02_data/BASE/Table_Param_Unites.xlsx") %>%
   # STEP   
   data_flux_j_STEP <- flux_STEP %>%
     bind_rows(flux_debit_nul_STEP, flux_repli_A4, flux_repli_STEP) %>%
-    left_join(Liste_points_AS_STEP %>% select(PP_No_interne_Sitou, Nom, Nom_pt_AS), 
+    left_join(Liste_points_AS_STEP_etudies %>% select(PP_No_interne_Sitou, Nom, Nom_pt_AS), 
               by = "PP_No_interne_Sitou") %>% 
     # compléter les codes unités à partir du tableau code sandre parametre/code unite
     left_join(
       params_flux %>%
         distinct(Code_sandre_parametre, Code_unite),
-      by= "Code_sandre_parametre"
+      by= c("Code_sandre_parametre","Code_unite")
     ) %>%
     select(
       Code_SANDRE, Nom, PP_No_interne_Sitou, Nom_pt_AS, Pt_SANDRE, Date_debut_prel, 
@@ -1075,13 +1075,13 @@ params_flux <- read_excel("02_data/BASE/Table_Param_Unites.xlsx") %>%
   # SCL
   data_flux_j_SCL <- flux_SCL %>%
     bind_rows(flux_debit_nul_SCL, flux_repli_SCL) %>%
-    left_join(Liste_points_AS_SCL %>% select(PP_No_interne_Sitou, Nom, Nom_pt_AS),
+    left_join(Liste_points_AS_SCL_etudies %>% select(PP_No_interne_Sitou, Nom, Nom_pt_AS),
               by = "PP_No_interne_Sitou") %>%
     # compléter les codes unités à partir du tableau code sandre parametre/code unite
     left_join(
       params_flux %>%
         distinct(Code_sandre_parametre, Code_unite),
-      by= "Code_sandre_parametre"
+      by= c("Code_sandre_parametre","Code_unite")
     ) %>%
     select (Code_SANDRE, Nom, PP_No_interne_Sitou, Nom_pt_AS, Pt_SANDRE, Date_debut_prel, 
             Code_sandre_parametre, Code_unite, Fiabilite_flux, everything(), 
@@ -1100,9 +1100,42 @@ params_flux <- read_excel("02_data/BASE/Table_Param_Unites.xlsx") %>%
   
     #' [NOTE] Fin de boucle sur l'année.
 }
-# data_flux_j_SCL_consolide<-data_flux_j_SCL_consolide |> 
-#   select()
 
+  
+# TESTS ----  
+write.xlsx(data_flux_j_STEP_consolide,"data_flux_j_STEP_consolide.xlsx")
+  
+# Test 1 : nombre de flux par point d'AS par couple débit-parametre
+  test1_STEP<-data_flux_j_STEP_consolide |> 
+    group_by(PP_No_interne_Sitou,Pt_SANDRE,Date_debut_prel,Code_sandre_parametre) |> 
+    summarise(nb_flux = n()) |> 
+    arrange(desc(nb_flux))
+  
+  test1_SCL<-data_flux_j_SCL_consolide |> 
+    group_by(PP_No_interne_Sitou,Pt_SANDRE,Date_debut_prel,Code_sandre_parametre) |> 
+    summarise(nb_flux = n()) |> 
+    arrange(desc(nb_flux))
+  
+# Test 2 : y a-t-il bien un flux par jour ?
+ calendrier<- crossing(Date_debut_prel = seq.Date(as.Date(paste0(min(fenetre_temps), "-01-01"), format = "%Y-%m-%d"),
+                                      as.Date(paste0(max(fenetre_temps), "-12-31"), format = "%Y-%m-%d"), 
+                                      by = "day"))
+  test2_STEP<-test1_STEP |> 
+    mutate(point_ref = paste0(Pt_SANDRE,"--",PP_No_interne_Sitou)) |> 
+    select(Date_debut_prel,point_ref) |> 
+    pivot_wider(id_cols = Date_debut_prel,
+                names_from = point_ref,
+                values_from = point_ref, 
+                values_fn = list(point_ref = length))
+  
+  test2_SCL<-test1_SCL |> 
+    mutate(point_ref = paste0(Pt_SANDRE,"--",PP_No_interne_Sitou)) |> 
+    select(Date_debut_prel,point_ref) |> 
+    pivot_wider(id_cols = Date_debut_prel,
+                names_from = point_ref,
+                values_from = point_ref, 
+                values_fn = list(point_ref = length))
+  
 # supprimer les variables nécessaires aux tests mais non nécessaires dans tableau final
 # comme débit et concentration
 
