@@ -147,7 +147,12 @@ gc()
 
 # Nettoyage de l'espace mémoire non utilisé
 #gc()
+
+## 4. CALCULS DE DILUTION ET SORTIE CARTO
+source(here("04_script/04_CALCULS DILUTION.R"))
+
+
+
 }
+save.image("donnees.RData")
 
-
-## 4. 

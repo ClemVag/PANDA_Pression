@@ -221,8 +221,8 @@ for(type in ouvrages)
                                  Code_sandre_parametre == "1340" & Code_unite =="168" ~ "173",
                                  TRUE ~ Code_unite)
         ) |> 
-        # On supprime les paramètres température eau, température air, pH
-        filter(Code_sandre_parametre %nin% c("1301","1409","1302"))
+        # On supprime les paramètres température eau, température air, pH, temps de déversement
+        filter(Code_sandre_parametre %nin% c("1301","1409","1302","1782"))
       
       ### 3.4.4. Nettoyage des doublons et des caractères problématiques ----
       # TEST : s'il existe plus d'une date de dépôt, conserver uniquement la donnée la plus récente
@@ -303,7 +303,7 @@ for(type in ouvrages)
     get(paste0("data_all_",type)) |> 
       select(PP_No_interne_Sitou,Code_sandre_parametre,Code_unite) |> 
       distinct() |> 
-      filter(Code_sandre_parametre %nin% c("1552","1553")) #On retire les paramètres volume et pluviométrie
+      filter(Code_sandre_parametre %nin% c("1552","1553","1782")) #On retire les paramètres volume et pluviométrie
   )
   #Redondant 
   # assign(
@@ -350,7 +350,7 @@ params_flux <- read_excel("02_data/BASE/Table_Param_Unites.xlsx") %>%
   #' Variables supprimées car non utilisées 
   # pts_rejet  <- c("A1", "R1","A2", "A4", "A5")
   
-  GAP_MAX_JOURS <- 7 # au-delà, un trou de débit n'est plus interpolé (non utilisé)
+  GAP_MAX_JOURS <- 7 # au-delà, un trou de débit n'est plus interpolé 
   
   SEUIL_PROP_MANQUANTS <- 0.20 # au-delà de 20% de jours manquants sur l'année, bascule sur la moyenne annuelle
   
@@ -1101,10 +1101,22 @@ params_flux <- read_excel("02_data/BASE/Table_Param_Unites.xlsx") %>%
     #' [NOTE] Fin de boucle sur l'année.
 }
 
+
+  
+  ## 4.4. RECENTRAGE SUR LES POINTS D'AS RECHERCHES ----
+  # ──────────────────────────────────────────── ─
+  data_flux_j_SCL_consolide <-data_flux_j_SCL_consolide |> 
+    filter(PP_No_interne_Sitou %in% Liste_points_AS_SCL_etudies$PP_No_interne_Sitou)
+  
+  data_flux_j_STEP_consolide <-data_flux_j_STEP_consolide |> 
+    filter(PP_No_interne_Sitou %in% Liste_points_AS_STEP_etudies$PP_No_interne_Sitou)
+  
   
 # TESTS ----  
 write.xlsx(data_flux_j_STEP_consolide,"data_flux_j_STEP_consolide.xlsx")
-  
+write.xlsx(data_flux_j_SCL_consolide,"data_flux_j_SCL_consolide.xlsx")
+
+
 # Test 1 : nombre de flux par point d'AS par couple débit-parametre
   test1_STEP<-data_flux_j_STEP_consolide |> 
     group_by(PP_No_interne_Sitou,Pt_SANDRE,Date_debut_prel,Code_sandre_parametre) |> 

@@ -92,10 +92,10 @@ if(nrow(data_SRR_01)>0)
 {
 
   ## 1.3. CALENDRIER ----
-calendrier<-crossing(as.data.frame(c(1:12)), as.data.frame(min(data_SRR_01$annee):max(data_SRR_01$annee)))
+calendrier<-crossing(as.data.frame(c(1:12)), as.data.frame(min(fenetre_temps_etendue):max(fenetre_temps_etendue)))
 colnames(calendrier) = c("mois","annee")
 
-calendrier_j<-as.data.frame(as_date(c(as_date(paste0(min(data_SRR_01$annee),"-01-01")):as_date(paste0(max(data_SRR_01$annee),"-12-31")))))
+calendrier_j<-as.data.frame(as_date(c(as_date(paste0(min(fenetre_temps_etendue),"-01-01")):as_date(paste0(max(fenetre_temps_etendue),"-12-31")))))
 colnames(calendrier_j)=c("date")
 calendrier_j<-calendrier_j |> 
   mutate(mois = month(date),
@@ -105,8 +105,8 @@ calendrier_j<-calendrier_j |>
 ## 1.4. LISTE POINTS DE MESURE SRR ----
 liste_points_mesure <-data_SRR_01 |> 
   select(site_origine,pt_AS) |> 
-  distinct() |> 
-  slice_head(n=20) # Commande à supprimer pour le script final 
+  distinct() 
+  # slice_head(n=20) # Commande à supprimer pour le script final 
 
 
 ## 1.5. FLUX FORFAITAIRES MENSUELS ----
@@ -126,7 +126,7 @@ for (i in 1:(length(sheets)-1))
 }
 
 flux_forfait<-flux_forfait |> 
-  filter(Année!=year(today())) |> # On exclut les données de l'année en cours 
+  filter(Année %in% fenetre_temps_etendue) |> # On ne conserve que les données de la fenêtre de temps étendue 
   mutate(`Code SANDRE paramètre` = ifelse(Paramètre == "SDE", "7818",`Code SANDRE paramètre`))
 #' Note : dans le fichier d'extraction Flux forfait, le code Sandre 1031 (chaleur)
 #' a été retiré. 
@@ -156,8 +156,8 @@ for (i in 1:nrow(liste_points_mesure))
   data_SRR_PM_00 <- data_SRR_01 |> 
     filter(pt_AS ==liste_points_mesure$pt_AS[i])
   
-  annee_min = min(data_SRR_PM_00$annee)
-  annee_max = max(data_SRR_PM_00$annee)
+  annee_min = min(fenetre_temps_etendue)
+  annee_max = max(fenetre_temps_etendue)
   
   data_SRR_PM_000 <- data_SRR_PM_00 |> 
     select(date,code_sandre_parametre,code_sandre_unite,conc)
@@ -172,16 +172,20 @@ for (i in 1:nrow(liste_points_mesure))
   #'  puis on fait une jointure avec la table calendrier pour s'assurer d'avoir toute
   #'  la période.
   #'  On utilise les valeurs absolues pour éviter les erreurs de signe.
+  
+  # Calcul d'une moyenne mensuelle
   data_SRR_PM_01<-data_SRR_PM_00|> 
     group_by(code_sandre_parametre,code_sandre_unite,mois,annee) |> 
     summarise(nb_mens = n(),
               moy_mens = round(mean(abs(conc)),digits = 3))
   
+  # Calcul d'une moyenne annuelle
   data_SRR_PM_02<-data_SRR_PM_00 |> 
     group_by(code_sandre_parametre,code_sandre_unite,annee) |> 
     summarise(nb_ann = n(),
               moy_ann = round(mean(abs(conc)),digits = 3))
   
+  # Calcul d'une moyenne annuelle de l'année n-1
   data_SRR_PM_03<-data_SRR_PM_00 |> 
     mutate(annee_suiv=annee+1) |> 
     group_by(code_sandre_parametre,code_sandre_unite,annee_suiv) |> 
@@ -189,12 +193,13 @@ for (i in 1:nrow(liste_points_mesure))
               moy_ann_prec = round(mean(abs(conc)),digits = 3)) |> 
     rename("annee" = annee_suiv)
   
+  # Calcul de la moyenne pluriannuelle sur la période considérée
   data_SRR_PM_04<-data_SRR_PM_00 |> 
     group_by(code_sandre_parametre,code_sandre_unite) |> 
     summarise(nb_pluri = n(),
               moy_pluri = round(mean(abs(conc)),digits = 3))
   
-  
+  # Mise en forme dans un tableau et sélection de la concentration moyenne
   data_SRR_PM_05<-calendrier_param_unite |> 
     left_join(data_SRR_PM_01, by = c("code_sandre_parametre","code_sandre_unite","mois","annee")) |> 
     left_join(data_SRR_PM_02, by = c("code_sandre_parametre","code_sandre_unite","annee")) |> 
@@ -209,10 +214,11 @@ for (i in 1:nrow(liste_points_mesure))
                                     nb_ann>=1 ~ "moy_ann",
                                     nb_ann_prec>=1 ~ "moy_ann_prec",
                                     TRUE ~ "moy_pluri"))
-  
+  # Réduction du tableau aux colonnes essentielles
   data_SRR_PM_06<-data_SRR_PM_05 |> 
     select(mois, annee, code_sandre_parametre,code_sandre_unite,conc_moy,origine_conc)
   
+  # Construction du tableau de flux
   data_SRR_PM_vol<-data_SRR_PM_06 |> 
     filter(code_sandre_parametre =="1552") |> 
     rename("vol_moy"=conc_moy,
@@ -300,7 +306,7 @@ flux_SRR_PM_export<- data_SRR_PM |>
 #   group_by(site_origine,pt_AS,annee,mois,code_sandre_parametre,lib_parametre,code_sandre_unite,unite_flux) |> 
 #   summarise(Flux_m=sum(Flux_j))
 
-write_csv2(flux_SRR_PM_export,"03_intermediary_data/flux_SRR_PM_export.csv")
+write.xlsx(flux_SRR_PM_export,"03_intermediary_data/flux_SRR_PM_export.xlsx")
 
 
 
@@ -347,14 +353,14 @@ flux_forfait_export_condens<-flux_forfait_export_detail |>
   summarise(Flux_kg_j = sum(Flux_kg_j_activite))
 
 ## EXPORT ----
-write_csv2(
+write.xlsx(
   flux_forfait_export_detail,
-  "03_intermediary_data/flux_forfait_export_detail.csv",
+  "03_intermediary_data/flux_forfait_export_detail.xlsx",
   na = "NA")
 
-write_csv2(
+write.xlsx(
   flux_forfait_export_condens,
-  "03_intermediary_data/flux_forfait_export_condens.csv",
+  "03_intermediary_data/flux_forfait_export_condens.xlsx",
   na = "NA")
 }
 

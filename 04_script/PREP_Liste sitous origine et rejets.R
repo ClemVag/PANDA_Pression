@@ -450,7 +450,6 @@ table_correspondance <- table_correspondance_00 |>
 
 wb <- createWorkbook()
 ecrire_onglet(wb,"table_correspondance",table_correspondance)
-# ecrire_onglet(wb,"liste_PM_STEU",liste_PM_STEU)
-# ecrire_onglet(wb,)
+
 saveWorkbook(wb, "03_intermediary_data/Table_correspondance.xlsx", overwrite = TRUE)
 

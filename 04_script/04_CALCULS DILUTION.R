@@ -110,8 +110,8 @@ ech_SRR<-flux_SRR_PM_export |>
 #'  Pour cela, on fait le lien avec la table de correspondance
 
 traitement_01<-table_correspondance |> 
-  filter(exutoire_rejet == "COURS D'EAU") |> 
-  select(-nb_pt_AS_par_rejet, -nb_pt_AS_par_site, -nb_rejet_par_site,-a_verifier)
+  filter(exutoire_rejet == "COURS D'EAU") #|> 
+  #select(-nb_pt_AS_par_rejet, -nb_pt_AS_par_site, -nb_rejet_par_site,-a_verifier)
 
 #' Etape 2 : on cherche les coordonnées géographiques associées au point de rejet
 
@@ -270,9 +270,9 @@ for (k in 1:nrow(rejet_param_declass)) # erreur sur k = 11 : investiguer.
   traitement_08 <-traitement_07 |> 
     filter(rejet == rejet_param_declass$rejet[k] & code_sandre_parametre == rejet_param_declass$code_sandre_parametre[k])
   
-  NQE = NQE$NQE[which(NQE$code_sandre_parametre==rejet_param_declass$code_sandre_parametre[k])]
-  NQE_10 = NQE/10
-  NQE_50 = NQE/2
+  NQE_val = NQE$NQE[which(NQE$code_sandre_parametre==rejet_param_declass$code_sandre_parametre[k])]
+  NQE_10 = NQE_val/10
+  NQE_50 = NQE_val/2
   
   graphe <- ggplot(traitement_08,aes(x=date,y=PEC, colour=Fiabilite_flux))+
     geom_point(aes(color = Fiabilite_flux, alpha = 0.6))+
@@ -298,12 +298,12 @@ for (k in 1:nrow(rejet_param_declass)) # erreur sur k = 11 : investiguer.
          y = "Concentration de polluant induit par le rejet dans le milieu (mg / m3)")+
     new_scale_color() +
     scale_colour_manual(name="", # Nouveau titre de la légende
-                        values=c("NQE"="green4","NQE_10"="darkorange", "NQE_50"="purple"),
-                        labels = c( "NQE"="NQE ou seuil de bon état",
+                        values=c("NQE_val"="green4","NQE_10"="darkorange", "NQE_50"="purple"),
+                        labels = c( "NQE_val"="NQE ou seuil de bon état",
                                     "NQE_10" = "10 % NQE (limite pression significative)",
                                     "NQE_50" = "50 % NQE ou seuil de bon état")
     )+
-    geom_hline(aes(yintercept = NQE, color="NQE"), linetype="dashed", linewidth = 0.7)+
+    geom_hline(aes(yintercept = NQE_val, color="NQE_val"), linetype="dashed", linewidth = 0.7)+
     geom_hline(aes(yintercept = NQE_10, color="NQE_10"), linetype="dashed", linewidth = 0.7)+
     geom_hline(aes(yintercept = NQE_50, color="NQE_50"), linetype="dashed", linewidth = 0.7)+
 
@@ -345,9 +345,9 @@ carte_demo<-mapview(carte_EDL_BV,
   mapview(points_rejet,
           label = "nom_rejet",
           color = "black")+
-  mapview(points_finaux,
-          label = "nom_rejet",
-          color = "darkgreen")+
+  # mapview(points_finaux,
+  #         label = "nom_rejet",
+  #         color = "darkgreen")+
   mapview(couche_carto_pression,
           color = "red",
           lwd = 3
